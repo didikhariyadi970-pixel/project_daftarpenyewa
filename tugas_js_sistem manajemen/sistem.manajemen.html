@@ -1,0 +1,254 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Sistem Manajemen Transportasi</title>
+  <!-- Bootstrap -->
+  <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet">
+</head>
+<body class="bg-light">
+
+  <div class="container mt-5">
+    <div class="card shadow-lg">
+      <div class="card-header bg-primary text-white text-center">
+        <h3>Sistem Manajemen Transportasi</h3>
+      </div>
+      <div class="card-body">
+        
+        <!-- Form Input -->
+        <form id="formPelanggan" class="mb-4">
+          <input type="hidden" id="editIndex" value="">
+          <div class="mb-3">
+            <label for="nama" class="form-label">Nama Pelanggan</label>
+            <input type="text" id="nama" class="form-control" placeholder="Masukkan nama" required>
+          </div>
+          <div class="mb-3">
+            <label for="telepon" class="form-label">Nomor Telepon</label>
+            <input type="text" id="telepon" class="form-control" placeholder="Masukkan nomor telepon" required>
+          </div>
+          <div class="mb-3">
+            <label for="kendaraan" class="form-label">Kendaraan yang Disewa</label>
+            <select id="kendaraan" class="form-select" required>
+              <option value="">-- Pilih Kendaraan --</option>
+              <option value="Mobil">Mobil</option>
+              <option value="Motor">Motor</option>
+              <option value="Bus">Bus</option>
+              <option value="Truk">Truk</option>
+            </select>
+          </div>
+          <div class="mb-3">
+            <label for="tanggalSewa" class="form-label">Tanggal Sewa</label>
+            <input type="date" id="tanggalSewa" class="form-control" required>
+          </div>
+          <div class="mb-3">
+            <label for="tanggalSelesai" class="form-label">Tanggal Selesai</label>
+            <input type="date" id="tanggalSelesai" class="form-control">
+          </div>
+          <button type="submit" class="btn btn-success w-100" id="submitBtn">Tambah Penyewaan</button>
+        </form>
+
+        <!-- Pencarian dan Sortir -->
+        <div class="row mb-4">
+          <div class="col-md-6">
+            <input type="text" id="search" class="form-control" placeholder="Cari berdasarkan nama atau kendaraan...">
+          </div>
+          <div class="col-md-6">
+            <select id="sort" class="form-select">
+              <option value="">-- Urutkan berdasarkan --</option>
+              <option value="nama">Nama (A-Z)</option>
+              <option value="kendaraan">Kendaraan (A-Z)</option>
+            </select>
+          </div>
+        </div>
+
+        <!-- Daftar Pelanggan -->
+        <h5 class="mb-3">Daftar Pelanggan yang Menyewa Kendaraan</h5>
+        <table class="table table-striped table-bordered text-center">
+          <thead class="table-dark">
+            <tr>
+              <th>Nama</th>
+              <th>Telepon</th>
+              <th>Kendaraan</th>
+              <th>Tgl Sewa</th>
+              <th>Tgl Selesai</th>
+              <th>Status</th>
+              <th>Biaya Sewa</th>
+              <th>Aksi</th>
+            </tr>
+          </thead>
+          <tbody id="daftarPelanggan"></tbody>
+        </table>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    // Tarif kendaraan per hari
+    const tarifKendaraan = {
+      "Mobil": 400000,
+      "Motor": 100000,
+      "Bus": 500000,
+      "Truk": 400000
+    };
+
+    // Class Pelanggan
+    class Pelanggan {
+      constructor(nama, nomorTelepon, kendaraanDisewa, tanggalSewa, tanggalSelesai) {
+        this.nama = nama;
+        this.nomorTelepon = nomorTelepon;
+        this.kendaraanDisewa = kendaraanDisewa;
+        this.tanggalSewa = tanggalSewa;
+        this.tanggalSelesai = tanggalSelesai || "-";
+        this.status = "Sedang Menyewa"; // default
+      }
+
+      hitungBiaya() {
+        if (!this.tanggalSewa || this.tanggalSelesai === "-") return 0;
+
+        let tglSewa = new Date(this.tanggalSewa);
+        let tglSelesai = new Date(this.tanggalSelesai);
+        let lama = Math.ceil((tglSelesai - tglSewa) / (1000 * 60 * 60 * 24)) + 1;
+
+        let tarif = tarifKendaraan[this.kendaraanDisewa] || 0;
+        return lama * tarif;
+      }
+    }
+
+    // Class Sistem Manajemen Transportasi
+    class SistemTransportasi {
+      constructor() {
+        this.pelangganList = [];
+        this.filter = "";
+        this.sortBy = "";
+      }
+
+      tambahPelanggan(pelanggan) {
+        this.pelangganList.push(pelanggan);
+        this.tampilkanPelanggan();
+      }
+
+      hapusPelanggan(index) {
+        this.pelangganList.splice(index, 1);
+        this.tampilkanPelanggan();
+      }
+
+      editPelanggan(index) {
+        const pelanggan = this.pelangganList[index];
+        document.getElementById("nama").value = pelanggan.nama;
+        document.getElementById("telepon").value = pelanggan.nomorTelepon;
+        document.getElementById("kendaraan").value = pelanggan.kendaraanDisewa;
+        document.getElementById("tanggalSewa").value = pelanggan.tanggalSewa;
+        document.getElementById("tanggalSelesai").value = pelanggan.tanggalSelesai !== "-" ? pelanggan.tanggalSelesai : "";
+        document.getElementById("editIndex").value = index;
+        document.getElementById("submitBtn").textContent = "Update Penyewaan";
+      }
+
+      updatePelanggan(index, pelangganBaru) {
+        this.pelangganList[index] = pelangganBaru;
+        this.tampilkanPelanggan();
+      }
+
+      ubahStatus(index) {
+        let pelanggan = this.pelangganList[index];
+        if (pelanggan.status === "Sedang Menyewa") {
+          pelanggan.status = "Selesai";
+          pelanggan.tanggalSelesai = new Date().toISOString().split("T")[0];
+        } else {
+          pelanggan.status = "Sedang Menyewa";
+          pelanggan.tanggalSelesai = "-";
+        }
+        this.tampilkanPelanggan();
+      }
+
+      tampilkanPelanggan() {
+        const daftar = document.getElementById("daftarPelanggan");
+        daftar.innerHTML = "";
+
+        // Filter data
+        let hasil = this.pelangganList.filter(p =>
+          p.nama.toLowerCase().includes(this.filter.toLowerCase()) ||
+          p.kendaraanDisewa.toLowerCase().includes(this.filter.toLowerCase())
+        );
+
+        // Sort data
+        if (this.sortBy === "nama") {
+          hasil.sort((a, b) => a.nama.localeCompare(b.nama));
+        } else if (this.sortBy === "kendaraan") {
+          hasil.sort((a, b) => a.kendaraanDisewa.localeCompare(b.kendaraanDisewa));
+        }
+
+        if (hasil.length === 0) {
+          daftar.innerHTML = `<tr><td colspan="8" class="text-muted">Tidak ada data ditemukan</td></tr>`;
+          return;
+        }
+
+        hasil.forEach((p, index) => {
+          const statusBadge = p.status === "Sedang Menyewa"
+            ? `<span class="badge bg-success">${p.status}</span>`
+            : `<span class="badge bg-primary">${p.status}</span>`;
+
+          const biaya = p.hitungBiaya().toLocaleString("id-ID", { style: "currency", currency: "IDR" });
+
+          const row = `
+            <tr>
+              <td>${p.nama}</td>
+              <td>${p.nomorTelepon}</td>
+              <td>${p.kendaraanDisewa}</td>
+              <td>${p.tanggalSewa}</td>
+              <td>${p.tanggalSelesai}</td>
+              <td>${statusBadge}</td>
+              <td>${biaya}</td>
+              <td>
+                <button class="btn btn-info btn-sm me-2" onclick="sistem.ubahStatus(${index})">Ubah Status</button>
+                <button class="btn btn-warning btn-sm me-2" onclick="sistem.editPelanggan(${index})">Edit</button>
+                <button class="btn btn-danger btn-sm" onclick="sistem.hapusPelanggan(${index})">Hapus</button>
+              </td>
+            </tr>
+          `;
+          daftar.innerHTML += row;
+        });
+      }
+    }
+
+    // Buat instance sistem
+    const sistem = new SistemTransportasi();
+
+    // Event Listener untuk form
+    document.getElementById("formPelanggan").addEventListener("submit", function(e) {
+      e.preventDefault();
+
+      const nama = document.getElementById("nama").value;
+      const telepon = document.getElementById("telepon").value;
+      const kendaraan = document.getElementById("kendaraan").value;
+      const tanggalSewa = document.getElementById("tanggalSewa").value;
+      const tanggalSelesai = document.getElementById("tanggalSelesai").value;
+      const editIndex = document.getElementById("editIndex").value;
+
+      const pelangganBaru = new Pelanggan(nama, telepon, kendaraan, tanggalSewa, tanggalSelesai);
+
+      if (editIndex === "") {
+        sistem.tambahPelanggan(pelangganBaru);
+      } else {
+        sistem.updatePelanggan(editIndex, pelangganBaru);
+        document.getElementById("submitBtn").textContent = "Tambah Penyewaan";
+        document.getElementById("editIndex").value = "";
+      }
+
+      this.reset();
+    });
+
+    // Event listener untuk search
+    document.getElementById("search").addEventListener("keyup", function() {
+      sistem.filter = this.value;
+      sistem.tampilkanPelanggan();
+    });
+
+    // Event listener untuk sort
+    document.getElementById("sort").addEventListener("change", function() {
+      sistem.sortBy = this.value;
+      sistem.tampilkanPelanggan();
+    });
+  </script>
+</body>
+</html>
